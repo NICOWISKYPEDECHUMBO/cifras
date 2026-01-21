@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modal Guias • Remessas • Status • Totais</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <h1>Modal Guias • Remessas • Status • Totais</h1>
+        <div class="sub">Cole tabelas (GUIAS e SADT), calcule totais por remessa, carimbe “Pago” e salve no navegador.</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" id="btnPasteMain">Colar GUIAS (tabela principal)</button>
+      <button class="btn" id="btnPasteSadt">Colar SADT / Status (Pago, Auditoria...)</button>
+      <button class="btn secondary" id="btnExport">Download JSON</button>
+      <label class="btn secondary" for="fileImport" style="display:inline-flex; align-items:center; gap:8px;">
+        Importar JSON
+      </label>
+      <input type="file" id="fileImport" accept="application/json" class="hidden" />
+      <button class="btn danger" id="btnClear">Limpar tudo</button>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <input class="search" id="q" placeholder="Filtro geral: guia, nome, exame, remessa, status, descrição..." />
+      <span class="chip"><span class="muted">Linhas:</span> <strong id="countRows">0</strong></span>
+      <span class="chip"><span class="muted">Remessas:</span> <strong id="countRemessas">0</strong></span>
+      <span class="chip"><span class="muted">Última alteração:</span> <strong id="lastSaved">—</strong></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="grid">
+    <div class="card" style="grid-column: span 3;">
+      <div class="kpi">
+        <div class="label">Total (Bruto)</div>
+        <div class="value" id="kpiBruto">R$ 0,00</div>
+        <div class="hint">Soma dos valores importados/ajustados</div>
+      </div>
+    </div>
+    <div class="card" style="grid-column: span 3;">
+      <div class="kpi">
+        <div class="label">Total Pago</div>
+        <div class="value" id="kpiPago">R$ 0,00</div>
+        <div class="hint">Somente linhas cujo status = Pago</div>
+      </div>
+    </div>
+    <div class="card" style="grid-column: span 3;">
+      <div class="kpi">
+        <div class="label">Saldo (a receber)</div>
+        <div class="value" id="kpiSaldo">R$ 0,00</div>
+        <div class="hint">Bruto − Pago</div>
+      </div>
+    </div>
+    <div class="card" style="grid-column: span 3;">
+      <div class="kpi">
+        <div class="label">Status (Resumo)</div>
+        <div class="value" style="font-size:14px; font-weight:650; display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="tag good" id="tagPago">Pago: 0</span>
+          <span class="tag warn" id="tagAuditoria">Em Auditoria: 0</span>
+          <span class="tag bad" id="tagDevolvida">Devolvida/Cancelada: 0</span>
+          <span class="tag muted" id="tagOutros">Outros: 0</span>
+        </div>
+        <div class="hint">Carimbos vindos da lista SADT ou editados manualmente</div>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column: span 12;">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <div style="font-weight:700;">Totais por Remessa</div>
+          <div class="small">Clique numa remessa para filtrar a tabela abaixo.</div>
+        </div>
+        <div class="toolbar2">
+          <span class="remessa-pill clickable" id="filterAll" title="Limpar filtro de remessa">
+            <span class="dot"></span> <span class="muted">Mostrar tudo</span>
+          </span>
+          <span class="chip"><span class="muted">Remessa filtrada:</span> <strong id="remessaFilterLabel">—</strong></span>
+        </div>
+      </div>
+      <div class="table-wrap" style="margin-top:10px;">
+        <table id="tblRemessas">
+          <thead>
+            <tr>
+              <th>Remessa</th>
+              <th class="right">Bruto</th>
+              <th class="right">Pago</th>
+              <th class="right">Saldo</th>
+              <th>Status dominante</th>
+              <th class="right">Qtde linhas</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="footerbar">
+        <div class="muted">Dica: você pode editar valores/status direto na tabela de linhas (abaixo).</div>
+        <div class="muted">O sistema salva automaticamente no navegador (LocalStorage).</div>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column: span 12;">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <div style="font-weight:700;">Tabela de Linhas (GUIAS)</div>
+          <div class="small">Tudo editável. O match com SADT é por Nº Guia (prioridade).</div>
+        </div>
+        <div class="toolbar2">
+          <span class="chip"><span class="muted">Chave de match:</span> <strong>Nº Guia (digits)</strong></span>
+          <span class="chip"><span class="muted">Campos principais:</span> <strong>Remessa • Guia • Nome • Exame • Valor • Status</strong></span>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:10px;">
+        <table id="tblRows">
+          <thead>
+            <tr>
+              <th>Remessa</th>
+              <th>Nº Guia</th>
+              <th>Documento</th>
+              <th>Nome</th>
+              <th>Exame / Nomenclatura</th>
+              <th>Descrição</th>
+              <th class="right">Qtd</th>
+              <th class="right">Valor (R$)</th>
+              <th>Status</th>
+              <th>Situação (SADT)</th>
+              <th>Data</th>
+              <th>Fonte</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="notice">
+        <div><strong>Regras:</strong></div>
+        <ul style="margin:8px 0 0 18px; padding:0;">
+          <li>Se uma linha estiver com <strong>Status = Pago</strong>, o valor entra em <strong>Total Pago</strong> e reduz o <strong>Saldo</strong>.</li>
+          <li>Você pode sobrescrever manualmente qualquer célula (inclusive status e valor).</li>
+          <li>O filtro geral (topo) pesquisa em todos os campos.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <header>
+      <div class="row" style="align-items:flex-start;">
+        <div style="flex:1;">
+          <h2 id="modalTitle">Colar Dados</h2>
+          <div class="sub" id="modalSub">Cole aqui (tab/CSV). Depois clique em “Importar”.</div>
+        </div>
+        <button class="btn secondary" id="modalClose">Fechar</button>
+      </div>
+    </header>
+    <div class="body">
+      <textarea id="modalText" placeholder=""></textarea>
+      <div class="notice" id="modalHint"></div>
+    </div>
+    <div class="footer">
+      <button class="btn secondary" id="modalClear">Limpar texto</button>
+      <button class="btn" id="modalImport">Importar</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
